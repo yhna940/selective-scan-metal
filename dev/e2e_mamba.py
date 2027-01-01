@@ -89,6 +89,18 @@ def install(mm, originals, ss=None, cc=None):
         mm.causal_conv1d_update = conv_update
 
 
+def is_oom(e):
+    return isinstance(e, torch.OutOfMemoryError) or "out of memory" in str(e).lower()
+
+
+def free(dev):
+    import gc
+
+    gc.collect()
+    if dev.type == "mps":
+        torch.mps.empty_cache()
+
+
 def timeit(fn, dev, warmup=2, iters=5):
     for _ in range(warmup):
         fn()
@@ -157,22 +169,40 @@ def main():
                 out.loss.backward()
                 return out.loss.detach()
 
-            t, loss = timeit(step, dev, iters=args.iters)
-            grad_norm = torch.sqrt(sum((p.grad.float() ** 2).sum() for p in model.parameters()
-                                       if p.grad is not None)).item()
+            t = loss = grad_norm = logits = None
+            try:
+                t, loss = timeit(step, dev, iters=args.iters)
+                loss = loss.item()
+                grad_norm = torch.sqrt(sum((p.grad.float() ** 2).sum() for p in model.parameters()
+                                           if p.grad is not None)).item()
+            except RuntimeError as e:  # the torch variant keeps every step's state for backward
+                if not is_oom(e):
+                    raise
+            model.zero_grad(set_to_none=True)
+            free(dev)
             model.eval()
-            with torch.no_grad():
-                tp, logits = timeit(lambda: model(ids).logits, dev, iters=args.iters)
+            try:
+                with torch.no_grad():
+                    tp, logits = timeit(lambda: model(ids).logits, dev, iters=args.iters)
+                logits = logits.float().cpu()
+            except RuntimeError as e:
+                if not is_oom(e):
+                    raise
+                tp = None
+            free(dev)
             key = (b, L)
-            row = dict(variant=name, batch=b, seqlen=L, train_step_s=round(t, 4),
-                       prefill_s=round(tp, 4), loss=loss.item(), grad_norm=grad_norm)
+            row = dict(variant=name, batch=b, seqlen=L,
+                       train_step_s=None if t is None else round(t, 4),
+                       prefill_s=None if tp is None else round(tp, 4), loss=loss, grad_norm=grad_norm)
             if name == "torch":
-                ref[key] = (loss.item(), logits.float().cpu(), grad_norm)
+                ref[key] = (loss, logits, grad_norm)
             else:
                 l0, lg0, gn0 = ref[key]
-                row["loss_diff"] = abs(loss.item() - l0)
-                row["grad_norm_rel_diff"] = abs(grad_norm - gn0) / max(gn0, 1e-12)
-                row["logits_max_diff"] = (logits.float().cpu() - lg0).abs().max().item()
+                if loss is not None and l0 is not None:
+                    row["loss_diff"] = abs(loss - l0)
+                    row["grad_norm_rel_diff"] = abs(grad_norm - gn0) / max(gn0, 1e-12)
+                if logits is not None and lg0 is not None:
+                    row["logits_max_diff"] = (logits - lg0).abs().max().item()
             results["rows"].append(row)
             print(row, flush=True)
         # Greedy decode.
@@ -198,9 +228,9 @@ def main():
         if r["variant"] == "torch":
             continue
         base_row = by[("torch", r.get("batch"), r.get("seqlen"), r.get("op"))]
-        if "train_step_s" in r:
-            r["train_speedup"] = round(base_row["train_step_s"] / r["train_step_s"], 3)
-            r["prefill_speedup"] = round(base_row["prefill_s"] / r["prefill_s"], 3)
+        for k, s in (("train_step_s", "train_speedup"), ("prefill_s", "prefill_speedup")):
+            if r.get(k) and base_row.get(k):
+                r[s] = round(base_row[k] / r[k], 3)
         if "tokens_per_s" in r:
             r["decode_speedup"] = round(r["tokens_per_s"] / base_row["tokens_per_s"], 3)
     print(json.dumps([r for r in results["rows"] if r["variant"] != "torch"], indent=1))
