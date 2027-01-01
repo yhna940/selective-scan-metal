@@ -193,13 +193,13 @@ NSUInteger off(const at::Tensor &t) {
 
 // Binds `t` at `index`, or `fallback` when the optional input is absent (the
 // shader never reads it then, but every buffer slot gets a valid binding).
-void bind(id<MTLComputeCommandEncoder> enc, const std::optional<at::Tensor> &t,
+void bind_buf(id<MTLComputeCommandEncoder> enc, const std::optional<at::Tensor> &t,
           const at::Tensor &fallback, NSUInteger index) {
   const at::Tensor &u = t.has_value() ? *t : fallback;
   [enc setBuffer:buf(u) offset:off(u) atIndex:index];
 }
 
-void bind(id<MTLComputeCommandEncoder> enc, const at::Tensor &t, NSUInteger index) {
+void bind_buf(id<MTLComputeCommandEncoder> enc, const at::Tensor &t, NSUInteger index) {
   [enc setBuffer:buf(t) offset:off(t) atIndex:index];
 }
 
@@ -391,17 +391,17 @@ void selective_scan_fwd(const at::Tensor &u, const at::Tensor &delta, const at::
     @autoreleasepool {
       id<MTLComputeCommandEncoder> enc = stream->commandEncoder();
       [enc setComputePipelineState:pso];
-      bind(enc, u, 0);
-      bind(enc, delta, 1);
-      bind(enc, A, 2);
-      bind(enc, B, 3);
-      bind(enc, C, 4);
-      bind(enc, D_, A, 5);
-      bind(enc, z_, u, 6);
-      bind(enc, delta_bias_, A, 7);
-      bind(enc, out, 8);
-      bind(enc, x, 9);
-      bind(enc, out_z_, out, 10);
+      bind_buf(enc, u, 0);
+      bind_buf(enc, delta, 1);
+      bind_buf(enc, A, 2);
+      bind_buf(enc, B, 3);
+      bind_buf(enc, C, 4);
+      bind_buf(enc, D_, A, 5);
+      bind_buf(enc, z_, u, 6);
+      bind_buf(enc, delta_bias_, A, 7);
+      bind_buf(enc, out, 8);
+      bind_buf(enc, x, 9);
+      bind_buf(enc, out_z_, out, 10);
       [enc setBytes:&p length:sizeof(p) atIndex:11];
       [enc setThreadgroupMemoryLength:smem atIndex:0];
       [enc dispatchThreadgroups:grid threadsPerThreadgroup:MTLSizeMake(nthreads, 1, 1)];
@@ -491,25 +491,25 @@ void selective_scan_bwd(const at::Tensor &u, const at::Tensor &delta, const at::
     @autoreleasepool {
       id<MTLComputeCommandEncoder> enc = stream->commandEncoder();
       [enc setComputePipelineState:pso];
-      bind(enc, u, 0);
-      bind(enc, delta, 1);
-      bind(enc, A, 2);
-      bind(enc, B, 3);
-      bind(enc, C, 4);
-      bind(enc, D_, A, 5);
-      bind(enc, z_, u, 6);
-      bind(enc, delta_bias_, A, 7);
-      bind(enc, dout, 8);
-      bind(enc, x, 9);
-      bind(enc, out_opt, u, 10);
-      bind(enc, du, 11);
-      bind(enc, ddelta, 12);
-      bind(enc, dA_part, 13);
-      bind(enc, dB_part, 14);
-      bind(enc, dC_part, 15);
-      bind(enc, dD_part_, dA_part, 16);
-      bind(enc, dz_, du, 17);
-      bind(enc, ddb_part_, dA_part, 18);
+      bind_buf(enc, u, 0);
+      bind_buf(enc, delta, 1);
+      bind_buf(enc, A, 2);
+      bind_buf(enc, B, 3);
+      bind_buf(enc, C, 4);
+      bind_buf(enc, D_, A, 5);
+      bind_buf(enc, z_, u, 6);
+      bind_buf(enc, delta_bias_, A, 7);
+      bind_buf(enc, dout, 8);
+      bind_buf(enc, x, 9);
+      bind_buf(enc, out_opt, u, 10);
+      bind_buf(enc, du, 11);
+      bind_buf(enc, ddelta, 12);
+      bind_buf(enc, dA_part, 13);
+      bind_buf(enc, dB_part, 14);
+      bind_buf(enc, dC_part, 15);
+      bind_buf(enc, dD_part_, dA_part, 16);
+      bind_buf(enc, dz_, du, 17);
+      bind_buf(enc, ddb_part_, dA_part, 18);
       [enc setBytes:&p length:sizeof(p) atIndex:19];
       [enc setThreadgroupMemoryLength:smem atIndex:0];
       [enc dispatchThreadgroups:grid threadsPerThreadgroup:MTLSizeMake((NSUInteger)nthreads, 1, 1)];
@@ -613,17 +613,17 @@ void selective_state_update(at::Tensor &state, const at::Tensor &x, const at::Te
     @autoreleasepool {
       id<MTLComputeCommandEncoder> enc = stream->commandEncoder();
       [enc setComputePipelineState:pso];
-      bind(enc, state, 0);
-      bind(enc, x, 1);
-      bind(enc, dt, 2);
-      bind(enc, A, 3);
-      bind(enc, B, 4);
-      bind(enc, C, 5);
-      bind(enc, D_, A, 6);
-      bind(enc, z_, x, 7);
-      bind(enc, dt_bias_, A, 8);
-      bind(enc, state_batch_indices_, A, 9);
-      bind(enc, out, 10);
+      bind_buf(enc, state, 0);
+      bind_buf(enc, x, 1);
+      bind_buf(enc, dt, 2);
+      bind_buf(enc, A, 3);
+      bind_buf(enc, B, 4);
+      bind_buf(enc, C, 5);
+      bind_buf(enc, D_, A, 6);
+      bind_buf(enc, z_, x, 7);
+      bind_buf(enc, dt_bias_, A, 8);
+      bind_buf(enc, state_batch_indices_, A, 9);
+      bind_buf(enc, out, 10);
       [enc setBytes:&p length:sizeof(p) atIndex:11];
       [enc dispatchThreadgroups:MTLSizeMake(ntg, 1, 1) threadsPerThreadgroup:MTLSizeMake(kUpdateTg, 1, 1)];
     }

@@ -111,7 +111,7 @@ def test_selective_scan_grid(case):
     ins = [u, delta, A, B, C, D, z, delta_bias]
     # fp64 reference on the same (rounded) inputs: the fp32 reference computes SiLU(z) in the input
     # dtype, which for fp16 / bf16 makes it less accurate than the kernel.
-    refs = [t.detach().clone().double().requires_grad_() if t is not None else None for t in ins]
+    refs = [t.detach().cpu().double().requires_grad_() if t is not None else None for t in ins]
     out, *rest = ss.selective_scan_fn(*ins[:5], ins[5], z=ins[6], delta_bias=ins[7],
                                       delta_softplus=delta_softplus, return_last_state=return_last_state)
     out_ref, *rest_ref = _as_f64(ss.selective_scan_ref, *refs[:5], refs[5], z=refs[6],
@@ -119,13 +119,13 @@ def test_selective_scan_grid(case):
                                  return_last_state=return_last_state)
 
     def close(a, b, rtol, atol):
-        return torch.allclose(a.double().cpu(), b.detach().cpu(), rtol=rtol, atol=atol)
+        return torch.allclose(a.detach().cpu().double(), b.detach().cpu(), rtol=rtol, atol=atol)
 
     assert close(out, out_ref, rtol, atol)
     if return_last_state:
         assert close(rest[0], rest_ref[0], rtol, atol)
     g = torch.randn_like(out)
-    out_ref.backward(g.double())
+    out_ref.backward(g.cpu().double())
     out.backward(g)
     assert close(u.grad, refs[0].grad, rtol * 2, atol * 2)
     assert close(delta.grad, refs[1].grad, rtol * 5, atol * 10)
