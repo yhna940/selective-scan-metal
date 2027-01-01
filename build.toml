@@ -1,0 +1,28 @@
+[general]
+name = "selective_scan"
+version = 0
+edition = 6
+license = "Apache-2.0"
+backends = ["metal"]
+python-depends = ["einops"]
+
+[general.hub]
+repo-id = "yhna/selective-scan-metal"
+
+[torch]
+src = [
+    "torch-ext/torch_binding.cpp",
+    "torch-ext/torch_binding.h",
+]
+
+[kernel.selective_scan_metal]
+language = "cpp-metal"
+depends = ["torch"]
+include = [
+    "selective-scan-metal",
+    "torch-ext",
+]
+src = [
+    "selective-scan-metal/selective_scan_metal.mm",
+    "selective-scan-metal/selective_scan.metal",
+]

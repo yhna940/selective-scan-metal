@@ -1,0 +1,155 @@
+// Stand-in for <metal_stdlib> that lets selective_scan.metal be compiled as C++
+// and *run* on a CPU (dev/cpu_kernels.cpp), so the upstream tests can exercise
+// the actual kernel code without a Mac.
+//
+// How it runs: every Metal thread of a threadgroup is a fiber (ucontext) on one
+// OS thread. threadgroup_barrier() and simd_shuffle_xor() are sync points: the
+// scheduler advances every fiber of the threadgroup to its next sync point
+// before any of them continues, which is exactly a threadgroup barrier. The
+// kernels only ever reach these calls uniformly across the threadgroup, and
+// the runner checks that (every fiber must pass the same number of sync
+// points), so a divergent barrier or shuffle is reported as an error.
+//
+// Not modelled: Metal's fast-math rounding, address spaces, occupancy limits,
+// and anything about performance. Threadgroup memory is filled with NaN before
+// each threadgroup so reads of unwritten threadgroup memory show up in results.
+#pragma once
+#include <ucontext.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <functional>
+#include <stdexcept>
+#include <vector>
+
+#define kernel
+#define device
+#define constant
+#define thread
+#define threadgroup
+
+typedef unsigned int uint;
+typedef unsigned short ushort;
+struct uint2 {
+  uint x, y;
+};
+
+struct half {
+  _Float16 v;
+  half() = default;
+  half(float f) : v((_Float16)f) {}
+  operator float() const { return (float)v; }
+};
+
+struct bfloat {
+  uint16_t bits;
+  bfloat() = default;
+  bfloat(float f) {
+    uint32_t u;
+    std::memcpy(&u, &f, 4);
+    if ((u & 0x7fffffffu) > 0x7f800000u) {
+      bits = 0x7fc0;
+    } else {
+      u += 0x7fffu + ((u >> 16) & 1u);  // round to nearest even
+      bits = (uint16_t)(u >> 16);
+    }
+  }
+  operator float() const {
+    uint32_t u = (uint32_t)bits << 16;
+    float f;
+    std::memcpy(&f, &u, 4);
+    return f;
+  }
+};
+
+namespace msl_shim {
+
+struct Fiber {
+  ucontext_t ctx;
+  std::vector<char> stack;
+  bool done = false;
+  long syncs = 0;
+};
+
+inline thread_local std::vector<Fiber> *g_fibers = nullptr;
+inline thread_local ucontext_t g_main;
+inline thread_local int g_cur = 0;
+inline thread_local std::vector<float> g_shuffle;
+inline thread_local const std::function<void(int)> *g_body = nullptr;
+
+inline void sync() {
+  Fiber &f = (*g_fibers)[g_cur];
+  f.syncs += 1;
+  swapcontext(&f.ctx, &g_main);
+}
+
+inline void trampoline() {
+  const int me = g_cur;
+  (*g_body)(me);
+  (*g_fibers)[me].done = true;
+}
+
+// Runs `body(tid)` for tid in [0, nthreads) as one threadgroup.
+inline void run_threadgroup(int nthreads, const std::function<void(int)> &body) {
+  static thread_local std::vector<Fiber> fibers;
+  constexpr size_t kStack = 256 * 1024;
+  if ((int)fibers.size() < nthreads) fibers.resize(nthreads);
+  g_fibers = &fibers;
+  g_body = &body;
+  g_shuffle.assign(nthreads, 0.0f);
+  for (int i = 0; i < nthreads; ++i) {
+    Fiber &f = fibers[i];
+    f.done = false;
+    f.syncs = 0;
+    if (f.stack.size() != kStack) f.stack.assign(kStack, 0);
+    getcontext(&f.ctx);
+    f.ctx.uc_stack.ss_sp = f.stack.data();
+    f.ctx.uc_stack.ss_size = kStack;
+    f.ctx.uc_link = &g_main;
+    makecontext(&f.ctx, (void (*)())trampoline, 0);
+  }
+  int remaining = nthreads;
+  while (remaining > 0) {
+    for (int i = 0; i < nthreads; ++i) {
+      if (fibers[i].done) continue;
+      g_cur = i;
+      swapcontext(&g_main, &fibers[i].ctx);
+      if (fibers[i].done) remaining -= 1;
+    }
+  }
+  for (int i = 1; i < nthreads; ++i) {
+    if (fibers[i].syncs != fibers[0].syncs) {
+      throw std::runtime_error("msl_shim: threads of a threadgroup passed different numbers of "
+                               "barriers / shuffles (divergent sync)");
+    }
+  }
+}
+
+}  // namespace msl_shim
+
+namespace metal {
+enum class mem_flags { mem_none, mem_threadgroup, mem_device };
+inline void threadgroup_barrier(mem_flags) { msl_shim::sync(); }
+inline float exp(float x) { return std::exp(x); }
+inline float log(float x) { return std::log(x); }
+template <class T>
+inline T min(T a, T b) {
+  return a < b ? a : b;
+}
+template <class T>
+inline T max(T a, T b) {
+  return a > b ? a : b;
+}
+// Lanes of one simdgroup are consecutive thread indices within the threadgroup, and the
+// kernels only shuffle with masks < 32, so the partner is tid ^ mask.
+inline float simd_shuffle_xor(float v, ushort mask) {
+  const int me = msl_shim::g_cur;
+  msl_shim::g_shuffle[me] = v;
+  msl_shim::sync();
+  const float r = msl_shim::g_shuffle[me ^ (int)mask];
+  msl_shim::sync();
+  return r;
+}
+}  // namespace metal
