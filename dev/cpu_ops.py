@@ -343,7 +343,8 @@ def load():
     """The torch-ext package with its ops running the kernels on the CPU."""
     build()
     pkg_src = ROOT / "torch-ext" / "selective_scan"
-    pkg = BUILD / "selective_scan"
+    # One copy per process, so several test processes can run side by side.
+    pkg = BUILD / f"pkg_{os.getpid()}" / "selective_scan"
     if pkg.exists():
         shutil.rmtree(pkg)
     shutil.copytree(pkg_src, pkg, ignore=shutil.ignore_patterns("__pycache__"))

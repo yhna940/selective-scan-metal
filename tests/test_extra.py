@@ -61,7 +61,9 @@ def _grid():
     for itype, dstate, vB in itertools.product(itypes, [1, 3, 16, 33, 64, 100, 256], flags):
         cases.append((itype, 300, True, True, True, True, True, 1, True, vB, dstate))
     if FULL:
-        return cases
+        # SS_RANGE="a:b" runs cases[a:b] of the full grid (to split it across processes).
+        lo, _, hi = os.environ.get("SS_RANGE", ":").partition(":")
+        return cases[int(lo) if lo else None:int(hi) if hi else None]
     rng = random.Random(0)
     return rng.sample(cases, min(SAMPLE, len(cases)))
 
