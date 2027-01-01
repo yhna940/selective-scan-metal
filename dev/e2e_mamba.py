@@ -46,10 +46,14 @@ def load_scan(backend):
 
 
 def load_conv1d(path):
-    sys.path.insert(0, str(Path(path) / "dev"))
-    import build_local  # causal-conv1d-metal's dev/build_local.py
+    """causal-conv1d-metal's dev/build_local.py, under its own module name (this repo's
+    dev/build_local.py is already imported as `build_local`)."""
+    import importlib.util
 
-    return build_local.load()
+    spec = importlib.util.spec_from_file_location("cc1d_build_local", Path(path) / "dev" / "build_local.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.load()
 
 
 def install(mm, originals, ss=None, cc=None):
