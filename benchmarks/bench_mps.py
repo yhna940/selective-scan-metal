@@ -87,14 +87,25 @@ def main():
                 ctx = torch.enable_grad() if backward else torch.no_grad()
                 with ctx:
                     t_k = bench(lambda: run_scan(ss.selective_scan_fn, ins, backward), iters=args.iters)
-                    iters_ref = max(1, args.iters // 5)
-                    t_r = bench(lambda: run_scan(ss.selective_scan_ref, ins, backward), warmup=1,
-                                iters=iters_ref)
+                    # The reference backward is slow (over a minute at 4x2048) and runs out of
+                    # memory at 8x2048 on a 16 GB Mac: time it once, record None on OOM.
+                    iters_ref = 1 if backward else max(1, args.iters // 5)
+                    try:
+                        t_r = bench(lambda: run_scan(ss.selective_scan_ref, ins, backward),
+                                    warmup=0 if backward else 1, iters=iters_ref)
+                    except torch.OutOfMemoryError:
+                        t_r = None
+                del ins
+                if DEVICE.type == "mps":
+                    torch.mps.empty_cache()
                 row = dict(op="scan_fwd_bwd" if backward else "scan_fwd", dtype=str(dtype)[6:],
                            batch=batch, seqlen=L, dim=dim, dstate=dstate, metal_ms=round(t_k, 3),
-                           torch_ms=round(t_r, 3), speedup=round(t_r / t_k, 2))
+                           torch_ms=None if t_r is None else round(t_r, 3),
+                           speedup=None if t_r is None else round(t_r / t_k, 2))
                 rows.append(row)
                 print(row, flush=True)
+                if args.json:
+                    Path(args.json).write_text(json.dumps(rows, indent=1))
     for dtype in dtypes:
         for batch in ((1,) if args.smoke else (1, 8, 32)):
             g = dict(device=DEVICE)
