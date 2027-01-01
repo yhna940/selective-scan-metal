@@ -1,0 +1,122 @@
+{
+ "model": "state-spaces/mamba-130m-hf",
+ "dtype": "bfloat16",
+ "device": "mps",
+ "rows": [
+  {
+   "variant": "torch",
+   "batch": 4,
+   "seqlen": 512,
+   "train_step_s": null,
+   "prefill_s": 1.1241,
+   "loss": null,
+   "grad_norm": null
+  },
+  {
+   "variant": "torch",
+   "batch": 2,
+   "seqlen": 1024,
+   "train_step_s": null,
+   "prefill_s": 1.4179,
+   "loss": null,
+   "grad_norm": null
+  },
+  {
+   "variant": "torch",
+   "batch": 1,
+   "seqlen": 2048,
+   "train_step_s": null,
+   "prefill_s": 2.0031,
+   "loss": null,
+   "grad_norm": null
+  },
+  {
+   "variant": "torch",
+   "op": "decode",
+   "tokens": 64,
+   "tokens_per_s": 173.32
+  },
+  {
+   "variant": "scan",
+   "batch": 4,
+   "seqlen": 512,
+   "train_step_s": 0.9551,
+   "prefill_s": 0.2588,
+   "loss": 12.548727035522461,
+   "grad_norm": 93.10896301269531,
+   "logits_max_diff": 81.75,
+   "prefill_speedup": 4.344
+  },
+  {
+   "variant": "scan",
+   "batch": 2,
+   "seqlen": 1024,
+   "train_step_s": 0.9674,
+   "prefill_s": 0.261,
+   "loss": 12.396089553833008,
+   "grad_norm": 88.71016693115234,
+   "logits_max_diff": 78.625,
+   "prefill_speedup": 5.433
+  },
+  {
+   "variant": "scan",
+   "batch": 1,
+   "seqlen": 2048,
+   "train_step_s": 0.9611,
+   "prefill_s": 0.2625,
+   "loss": 12.329952239990234,
+   "grad_norm": 85.8447265625,
+   "logits_max_diff": 72.75,
+   "prefill_speedup": 7.631
+  },
+  {
+   "variant": "scan",
+   "op": "decode",
+   "tokens": 64,
+   "tokens_per_s": 237.4,
+   "same_tokens": false,
+   "decode_speedup": 1.37
+  },
+  {
+   "variant": "scan+conv",
+   "batch": 4,
+   "seqlen": 512,
+   "train_step_s": 0.9133,
+   "prefill_s": 0.2508,
+   "loss": 12.546985626220703,
+   "grad_norm": 92.77213287353516,
+   "logits_max_diff": 68.0,
+   "prefill_speedup": 4.482
+  },
+  {
+   "variant": "scan+conv",
+   "batch": 2,
+   "seqlen": 1024,
+   "train_step_s": 0.9233,
+   "prefill_s": 0.254,
+   "loss": 12.387877464294434,
+   "grad_norm": 89.01253509521484,
+   "logits_max_diff": 88.0,
+   "prefill_speedup": 5.582
+  },
+  {
+   "variant": "scan+conv",
+   "batch": 1,
+   "seqlen": 2048,
+   "train_step_s": 0.9171,
+   "prefill_s": 0.2565,
+   "loss": 12.33363151550293,
+   "grad_norm": 86.16934204101562,
+   "logits_max_diff": 83.75,
+   "prefill_speedup": 7.809
+  },
+  {
+   "variant": "scan+conv",
+   "op": "decode",
+   "tokens": 64,
+   "tokens_per_s": 249.81,
+   "same_tokens": false,
+   "decode_speedup": 1.441
+  }
+ ]
+}
