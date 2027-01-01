@@ -1,55 +1,54 @@
 ---
 library_name: kernels
-{% if license %}license: {{ license }}
-{% endif %}---
+license: apache-2.0
+tags:
+  - kernel
+  - metal
+  - mamba
+---
 
-This is the repository card of {{ repo_id }} that has been pushed on the Hub. It was built to be used with the [`kernels` library](https://github.com/huggingface/kernels). This card was automatically generated.
+# selective-scan-metal
+
+The Mamba selective scan from [state-spaces/mamba](https://github.com/state-spaces/mamba) (Tri Dao, Albert Gu)
+for Apple silicon (PyTorch MPS): forward, backward and decode kernels with the `mamba_ssm` Python API, as used by
+transformers' Mamba models. Pair it with
+[yhna/causal-conv1d-metal](https://huggingface.co/kernels/yhna/causal-conv1d-metal).
 
 ## How to use
-{% if functions %}
 
 ```python
-# make sure `kernels` is installed: `pip install -U kernels`
+# pip install -U kernels einops
+import torch
 from kernels import get_kernel
 
-kernel_module = get_kernel("{{ repo_id }}", version={{ version }})
-{{ functions[0] }} = kernel_module.{{ functions[0] }}
+# trust_remote_code: yhna is not a trusted kernel publisher on the Hub.
+ss = get_kernel("yhna/selective-scan-metal", version=0, trust_remote_code=True)
 
-{{ functions[0] }}(...)
+b, d, n, L = 2, 1536, 16, 1024
+u = torch.randn(b, d, L, device="mps", dtype=torch.bfloat16)
+delta = torch.rand(b, d, L, device="mps", dtype=torch.bfloat16)
+A = -torch.rand(d, n, device="mps")
+B = torch.randn(b, n, L, device="mps", dtype=torch.bfloat16)
+C = torch.randn(b, n, L, device="mps", dtype=torch.bfloat16)
+out = ss.selective_scan_fn(u, delta, A, B, C, D=torch.randn(d, device="mps"), delta_softplus=True)
 ```
-{% else %}
 
-Usage example not available.
-{% endif %}
+Builds are available for torch 2.10, 2.15 and 2.16, and need macOS 26 or later.
+
+On mamba-130m (M4, fp32) with causal-conv1d-metal: a 2048-token training step that runs out of memory with
+PyTorch takes 0.98 s, a 1x512 step is 192 times faster, and prefill is 4 to 7 times faster.
 
 ## Available functions
-{% if functions %}
-{% for func in functions %}
-- `{{ func }}`
-{% endfor %}
-{% else %}
 
-Function list not available.
-{% endif %}
-{% if layers %}
+- `selective_scan_fn`
+- `mamba_inner_fn`, `falcon_mamba_inner_fn`
+- `selective_state_update`
+- `selective_scan_ref`, `mamba_inner_ref`, `selective_state_update_ref`
+- `use_causal_conv1d`
 
-## Available layers
-{% for layer in layers %}
-- `{{ layer }}`
-{% endfor %}
-{% endif %}
+## Links
 
-## Benchmarks
-{% if has_benchmark %}
+- [Documentation and benchmarks](https://yhna940.github.io/selective-scan-metal/)
+- [Source](https://github.com/yhna940/selective-scan-metal)
 
-Benchmarking script is available for this kernel. Run `kernels benchmark {{ repo_id }} --version {{ version }}`.
-{% else %}
-
-No benchmark available yet.
-{% endif %}
-{% if upstream %}
-
-## Source code
-
-Source code of this kernel originally comes from {{ upstream }} and it was repurposed for compatibility with `kernels`.
-{% endif %}
+Apache-2.0, adapted from state-spaces/mamba.

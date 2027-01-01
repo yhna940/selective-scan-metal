@@ -1,0 +1,39 @@
+site_name: selective-scan-metal
+site_description: The Mamba selective scan for Apple silicon (PyTorch MPS), with backward and decode kernels
+site_url: https://yhna940.github.io/selective-scan-metal/
+repo_url: https://github.com/yhna940/selective-scan-metal
+repo_name: yhna940/selective-scan-metal
+exclude_docs: requirements.txt
+strict: true
+
+theme:
+  name: material
+  font: false
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.footer
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: {icon: material/brightness-7, name: Switch to dark mode}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: {icon: material/brightness-4, name: Switch to light mode}
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+nav:
+  - Overview and usage: index.md
+  - Support matrix: support.md
+  - Design: design.md
+  - Profiling and bottlenecks: profiling.md
+  - Benchmarks: benchmarks.md
+  - Limits: limits.md
+  - Version history: changelog.md
