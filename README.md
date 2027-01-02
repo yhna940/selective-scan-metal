@@ -50,7 +50,8 @@ Part of a set of Mac kernels for models that transformers runs with CUDA-only ke
 [causal-conv1d-metal](https://github.com/yhna940/causal-conv1d-metal),
 [mamba2-scan-metal](https://github.com/yhna940/mamba2-scan-metal),
 [rmsnorm-metal](https://github.com/yhna940/rmsnorm-metal),
-[rotary-metal](https://github.com/yhna940/rotary-metal).
+[rotary-metal](https://github.com/yhna940/rotary-metal),
+[flash-attn-metal](https://github.com/yhna940/flash-attn-metal).
 
 ## License
 
