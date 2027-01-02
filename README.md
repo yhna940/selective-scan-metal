@@ -44,6 +44,14 @@ mamba-130m (transformers, real weights), M4 16 GB, torch 2.16, fp32, with causal
 The scan alone is 14 to 32 times faster than the PyTorch loop in the forward pass.
 [All benchmarks](https://yhna940.github.io/selective-scan-metal/benchmarks/).
 
+Part of a set of Mac kernels for models that transformers runs with CUDA-only kernels:
+[gated-delta-metal](https://github.com/yhna940/gated-delta-metal),
+[rmsnormgated-metal](https://github.com/yhna940/rmsnormgated-metal),
+[causal-conv1d-metal](https://github.com/yhna940/causal-conv1d-metal),
+[mamba2-scan-metal](https://github.com/yhna940/mamba2-scan-metal),
+[rmsnorm-metal](https://github.com/yhna940/rmsnorm-metal),
+[rotary-metal](https://github.com/yhna940/rotary-metal).
+
 ## License
 
 Apache-2.0, same as upstream mamba (see `LICENSE` and `AUTHORS`). The Python interface, references and tests are
